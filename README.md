@@ -29,7 +29,7 @@ Weitere Abhängigkeiten gibt es nicht.
 
 1. `shelly-covers-strategy.js` nach `/config/www/` kopieren
 2. Einstellungen → Dashboards → ⋮ → **Ressourcen** → hinzufügen:
-   `/local/shelly-covers-strategy.js?v=3`, Typ **JavaScript-Modul**
+   `/local/shelly-covers-strategy.js?v=4`, Typ **JavaScript-Modul**
 
 ## Verwendung
 
@@ -65,6 +65,23 @@ strategy:
 
 Szenen und Skripte werden eingeschaltet, Automationen ausgelöst und Buttons gedrückt.
 
+### Beschattung nur für bestimmte Rollläden
+
+Standardmäßig fährt „Beschatten“ alle Rollläden auf `shade_position`. Mit `beschattung` legst du fest, welche es sein sollen.
+Möglich sind Labels (ID oder Name), Bereich-IDs und Cover-Entitäten, auch gemischt:
+
+```yaml
+    strategy:
+      type: custom:shelly-covers
+      shade_position: 30
+      beschattung: [süd]                      # alle Rollläden mit dem Label „Süd“
+      # beschattung: [wohnzimmer, buero]      # oder ganze Räume
+      # beschattung: [cover.kueche, cover.wohnzimmer_terrasse]
+```
+
+Das Label vergibst du unter *Einstellungen → Geräte & Dienste → Entitäten*: Rollladen auswählen → ⋮ → *Label hinzufügen*.
+Neue Rollläden auf der Südseite brauchen dann nur das Label; die Konfiguration bleibt gleich.
+
 ## Optionen
 
 | Option | Standard | Beschreibung |
@@ -73,6 +90,7 @@ Szenen und Skripte werden eingeschaltet, Automationen ausgelöst und Buttons ged
 | `banner` | `true` | Übersichtskarte anzeigen |
 | `scenes` | `[]` | Szenen-Buttons in der Übersichtskarte (siehe oben) |
 | `shade_position` | `30` | Position für „Beschatten“ |
+| `beschattung` | alle | Labels, Bereiche oder Covers, die „Beschatten“ fährt (siehe oben) |
 | `spalten` | `6` | Breite der Kacheln: `6` heißt 2 pro Zeile, `4` heißt 3 pro Zeile |
 | `max_spalten` | `3` | Maximale Anzahl der Abschnitte nebeneinander |
 | `etagen_aufsteigend` | `false` | `true` sortiert die Etagen von unten nach oben |

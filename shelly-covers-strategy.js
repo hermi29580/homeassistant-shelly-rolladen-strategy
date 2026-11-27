@@ -15,7 +15,7 @@
  * Keine Abhängigkeiten (kein HACS, kein card-mod nötig).
  */
 (() => {
-  const VERSION = "2.1.0";
+  const VERSION = "2.2.0";
 
   // ---------------------------------------------------------------- helpers
   const F = { OPEN: 1, CLOSE: 2, SET_POSITION: 4, STOP: 8, SET_TILT_POSITION: 128 };
@@ -484,7 +484,8 @@
       else if (a === "close") hass.callService("cover", "close_cover", { entity_id: ids });
       else if (a === "stop") hass.callService("cover", "stop_cover", { entity_id: ids });
       else if (a === "shade") {
-        const pos = ids.filter((id) => has(hass.states[id], F.SET_POSITION));
+        const ziel = this._config.shade_entities?.length ? new Set(this._config.shade_entities) : null;
+        const pos = ids.filter((id) => (!ziel || ziel.has(id)) && has(hass.states[id], F.SET_POSITION));
         if (pos.length) hass.callService("cover", "set_cover_position", { entity_id: pos, position: Number(this._config.shade_position) });
       }
     }
@@ -541,7 +542,10 @@
       });
 
       const shadeBtn = root.querySelector('[data-a="shade"]');
-      shadeBtn.title = `Alle auf ${cfg.shade_position} % fahren`;
+      const n = cfg.shade_entities?.length;
+      shadeBtn.title = n
+        ? `${n} Rollläden auf ${cfg.shade_position} % fahren`
+        : `Alle auf ${cfg.shade_position} % fahren`;
     }
   }
 
@@ -560,6 +564,19 @@
     }],
   });
 
+  // „beschattung“: Liste aus Labels, Bereichen oder Cover-Entitäten
+  function resolveShade(hass, covers, list) {
+    const keys = new Set([].concat(list).map((k) => String(k).toLowerCase()));
+    const labelName = (id) => (hass.labels?.[id]?.name || "").toLowerCase();
+    return covers.filter((c) => {
+      const reg = hass.entities?.[c.entity_id];
+      const dev = c.device_id ? hass.devices?.[c.device_id] : undefined;
+      const labels = [...(reg?.labels || []), ...(dev?.labels || [])];
+      return keys.has(c.entity_id) || keys.has(c.area_id) ||
+        labels.some((l) => keys.has(l.toLowerCase()) || keys.has(labelName(l)));
+    }).map((c) => c.entity_id);
+  }
+
   const FLOOR_ICONS = { "-1": "mdi:home-floor-negative-1", 0: "mdi:home-floor-0", 1: "mdi:home-floor-1",
                         2: "mdi:home-floor-2", 3: "mdi:home-floor-3" };
 
@@ -577,6 +594,7 @@
       const hero = { type: "custom:shelly-cover-hero-card", title: opt.title || "Rollläden",
         entities: covers.map((c) => c.entity_id), shade_position: opt.shade_position ?? 30 };
       if (opt.scenes) hero.scenes = opt.scenes;
+      if (opt.beschattung) hero.shade_entities = resolveShade(hass, covers, opt.beschattung);
       sections.push({ type: "grid", column_span: opt.max_spalten, cards: [hero] });
     }
 
