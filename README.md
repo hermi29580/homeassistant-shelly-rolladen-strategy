@@ -2,7 +2,7 @@
 
 Automatische Rollladen-Ansicht für Shelly. Sie erkennt **Shelly Plus 2PM, Pro 2PM, 2PM Gen3/Gen4 und Wave 2PM** (sowie Shelly 2.5) im Cover-Modus.
 Das Layout entspricht der [Homematic-Raumklima-Strategy](https://github.com/hermi29580/homeassistant-homematic-raumklima-strategy): ein Abschnitt pro Etage, darin eine Kachel pro Rollladen.
-Darüber steht ein Übersichtsbanner mit Gruppensteuerung und Szenen.
+Darüber steht eine Übersichtskarte im selben Stil mit Gruppensteuerung und Szenen.
 
 Jede Kachel zeigt:
 
@@ -29,7 +29,7 @@ Weitere Abhängigkeiten gibt es nicht.
 
 1. `shelly-covers-strategy.js` nach `/config/www/` kopieren
 2. Einstellungen → Dashboards → ⋮ → **Ressourcen** → hinzufügen:
-   `/local/shelly-covers-strategy.js?v=2`, Typ **JavaScript-Modul**
+   `/local/shelly-covers-strategy.js?v=3`, Typ **JavaScript-Modul**
 
 ## Verwendung
 
@@ -51,7 +51,7 @@ strategy:
   type: custom:shelly-covers
 ```
 
-### Szenen im Übersichtsbanner
+### Szenen in der Übersichtskarte
 
 ```yaml
     strategy:
@@ -69,9 +69,9 @@ Szenen und Skripte werden eingeschaltet, Automationen ausgelöst und Buttons ged
 
 | Option | Standard | Beschreibung |
 |---|---|---|
-| `title` | `Rollläden` | Titel im Banner |
-| `banner` | `true` | Übersichtsbanner anzeigen |
-| `scenes` | `[]` | Szenen-Buttons im Banner (siehe oben) |
+| `title` | `Rollläden` | Titel der Übersichtskarte |
+| `banner` | `true` | Übersichtskarte anzeigen |
+| `scenes` | `[]` | Szenen-Buttons in der Übersichtskarte (siehe oben) |
 | `shade_position` | `30` | Position für „Beschatten“ |
 | `spalten` | `6` | Breite der Kacheln: `6` heißt 2 pro Zeile, `4` heißt 3 pro Zeile |
 | `max_spalten` | `3` | Maximale Anzahl der Abschnitte nebeneinander |

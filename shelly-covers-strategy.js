@@ -4,18 +4,18 @@
  * Erkennt Shelly 2PM (Plus 2PM, Pro 2PM, 2PM Gen3/Gen4, Wave 2PM) und
  * optional Shelly 2.5 im Cover-Modus automatisch und baut daraus ein
  * Dashboard im Layout der Homematic-Raumklima-Strategy: ein Abschnitt pro
- * Etage, darin eine Kachel pro Rollladen, oben ein Übersichtsbanner.
+ * Etage, darin eine Kachel pro Rollladen, oben eine Übersichtskarte.
  *
  * Enthält:
  *   - Dashboard-Strategy:  strategy: { type: custom:shelly-covers }
  *   - View-Strategy:       (gleicher Name, für eine einzelne Ansicht)
  *   - custom:shelly-cover-card       Rollladen-Kachel (Position, Auf/Stopp/Ab, Leistung)
- *   - custom:shelly-cover-hero-card  Übersicht / Bereichs-Steuerung
+ *   - custom:shelly-cover-hero-card  Übersicht mit Gruppensteuerung und Szenen
  *
  * Keine Abhängigkeiten (kein HACS, kein card-mod nötig).
  */
 (() => {
-  const VERSION = "2.0.0";
+  const VERSION = "2.1.0";
 
   // ---------------------------------------------------------------- helpers
   const F = { OPEN: 1, CLOSE: 2, SET_POSITION: 4, STOP: 8, SET_TILT_POSITION: 128 };
@@ -69,17 +69,6 @@
     const v = parseFloat(hass.states[id]?.state);
     return Number.isFinite(v) ? v : null;
   };
-
-  function skyMode(hass) {
-    const sun = hass.states["sun.sun"];
-    if (!sun) {
-      const h = new Date().getHours();
-      return h >= 7 && h < 20 ? "day" : "night";
-    }
-    const el = sun.attributes?.elevation ?? 0;
-    if (sun.state === "above_horizon") return el < 8 ? "dusk" : "day";
-    return el > -6 ? "dusk" : "night";
-  }
 
   const esc = (v) => String(v ?? "").replace(/[&<>"']/g, (c) =>
     ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -378,56 +367,22 @@
   const HERO_CSS = `
     :host { display:block; }
     ha-card { display:block; overflow:hidden; position:relative; height:100%; box-sizing:border-box; }
-    /* ---- Banner ---- */
-    ha-card.hero { color:#fff; border:none; background: var(--grad); transition: background 1.5s; isolation:isolate; }
-    .hero.day   { --grad: linear-gradient(135deg,#2f80ed 0%,#56ccf2 100%); }
-    .hero.dusk  { --grad: linear-gradient(135deg,#41295a 0%,#c0567f 55%,#ff9966 100%); }
-    .hero.night { --grad: linear-gradient(135deg,#0f2027 0%,#203a43 50%,#2c5364 100%); }
-    .blob { position:absolute; border-radius:50%; filter:blur(40px); opacity:.45; z-index:-1; pointer-events:none; }
-    .b1 { width:220px; height:220px; right:-60px; top:-80px; background:#fff59d; animation: drift 14s ease-in-out infinite; }
-    .b2 { width:180px; height:180px; left:-50px; bottom:-90px; background:#b388ff; animation: drift 18s ease-in-out infinite reverse; }
-    .night .b1 { background:#5c6bc0; } .dusk .b1 { background:#ffcc80; }
-    .content { position:relative; padding:20px 20px 16px; display:flex; flex-direction:column; gap:16px; }
-    .row { display:flex; align-items:center; gap:16px; }
-    .txt { flex:1; min-width:0; }
-    .greet { font-size:13px; opacity:.85; letter-spacing:.04em; text-transform:uppercase; font-weight:600; }
-    .title { font-size:26px; font-weight:750; letter-spacing:-.02em; line-height:1.15; margin-top:2px; }
-    .stats { margin-top:6px; font-size:14px; opacity:.95; display:flex; flex-wrap:wrap; gap:4px 12px; align-items:center; }
-    .stats span { display:inline-flex; align-items:center; gap:4px; }
-    .stats ha-icon, .sun ha-icon { --mdc-icon-size:16px; }
-    .sun { margin-top:6px; font-size:12.5px; opacity:.8; display:flex; align-items:center; gap:5px; }
-    .ring { position:relative; width:92px; height:92px; flex:0 0 92px; }
-    .ring svg { width:100%; height:100%; transform: rotate(-90deg); }
-    .ring circle { fill:none; stroke-width:8; stroke-linecap:round; }
-    .ring .track { stroke: rgba(255,255,255,.22); }
-    .ring .val { stroke:#fff; transition: stroke-dashoffset 1s cubic-bezier(.4,0,.2,1); filter: drop-shadow(0 0 6px rgba(255,255,255,.6)); }
-    .ring-txt { position:absolute; inset:0; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
-    .ring-txt b { font-size:24px; font-weight:800; font-variant-numeric:tabular-nums; }
-    .ring-txt span { font-size:10.5px; opacity:.8; margin-top:3px; }
-    .bars { display:flex; gap:6px; align-items:flex-end; flex-wrap:wrap; }
-    .bar { position:relative; flex:1 1 14px; max-width:26px; min-width:12px; height:42px; border-radius:6px; overflow:hidden; cursor:pointer;
-      background: linear-gradient(180deg, rgba(255,255,255,.55), rgba(255,255,255,.25)); box-shadow: inset 0 0 0 1.5px rgba(255,255,255,.45); transition: transform .15s; }
-    .bar:hover { transform: translateY(-3px); }
-    .bar i { position:absolute; left:0; right:0; top:0; height:0; transition: height .9s cubic-bezier(.4,0,.2,1);
-      background: repeating-linear-gradient(180deg, rgba(15,20,45,.62) 0 3px, rgba(15,20,45,.78) 3px 4px); }
-    .bar.moving { box-shadow: inset 0 0 0 2px #ffd54f, 0 0 12px rgba(255,213,79,.7); animation: glowp 1.1s infinite; }
-    .bar.off { opacity:.35; }
-    .actions { display:grid; grid-template-columns: repeat(4, 1fr); gap:8px; }
-    .act { all:unset; box-sizing:border-box; cursor:pointer; display:flex; flex-direction:column; align-items:center; gap:4px; padding:10px 4px;
-      border-radius:14px; font-size:12px; font-weight:600; text-align:center; transition: transform .12s, background .2s;
-      background: rgba(255,255,255,.16); border:1px solid rgba(255,255,255,.25); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }
-    .act:hover { background: rgba(255,255,255,.28); }
-    .act:active { transform: scale(.94); }
-    .act ha-icon { --mdc-icon-size:22px; }
-
-    .scenes { display:flex; flex-wrap:wrap; gap:8px; }
-    .scenes[hidden] { display:none; }
-    .scene { all:unset; box-sizing:border-box; cursor:pointer; display:inline-flex; align-items:center; gap:6px; padding:7px 12px 7px 9px;
-      border-radius:999px; font-size:13px; font-weight:600; background: rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.25);
-      transition: background .2s, transform .12s; }
-    .scene:hover { background: rgba(255,255,255,.26); }
-    .scene:active { transform: scale(.95); }
-    .scene ha-icon { --mdc-icon-size:18px; }
+    /* ---- Übersicht (Stil wie die Kacheln) ---- */
+    ha-card.hero { padding:14px 16px; display:flex; flex-direction:column; gap:12px; }
+    .kopf { display:flex; align-items:center; gap:10px; min-width:0; }
+    .ico { flex:none; width:32px; height:32px; border-radius:50%; display:flex; align-items:center; justify-content:center;
+           background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.15); color: var(--primary-color); --mdc-icon-size:18px; }
+    .name { flex:1 1 auto; min-width:0; font-size:15px; font-weight:500; color:var(--primary-text-color);
+            white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+    .info { text-align:right; font-size:11px; line-height:14px; white-space:nowrap; color:var(--secondary-text-color); }
+    .reihe { display:flex; flex-wrap:wrap; gap:6px; }
+    .reihe[hidden] { display:none; }
+    .act, .scene { all:unset; box-sizing:border-box; height:30px; padding:0 12px 0 9px; border-radius:8px; cursor:pointer;
+           display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--primary-text-color); --mdc-icon-size:18px;
+           background: color-mix(in srgb, var(--primary-text-color) 6%, transparent); transition: background .2s; }
+    .act:hover, .scene:hover { background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.18); }
+    .act:focus-visible, .scene:focus-visible { outline:2px solid var(--primary-color); }
+    .scene { color: var(--primary-color); background: rgba(var(--rgb-primary-color, 3, 169, 244), 0.1); }
 
     /* ---- Kompakt (Etagen-/Raum-Kopfzeile) ---- */
     ha-card.compact { background:transparent; box-shadow:none; border:none; }
@@ -449,9 +404,6 @@
     .c-btn:active { transform: scale(.9); }
     .c-btn ha-icon { --mdc-icon-size:20px; }
 
-    @keyframes drift { 0%,100% { transform: translate(0,0) } 50% { transform: translate(-30px,20px) } }
-    @keyframes glowp { 0%,100% { opacity:1 } 50% { opacity:.6 } }
-    @media (max-width: 420px) { .title { font-size:22px; } .ring { width:76px; height:76px; flex-basis:76px; } }
     @media (prefers-reduced-motion: reduce) { * { animation:none !important; transition:none !important; } }
   `;
 
@@ -490,34 +442,23 @@
             <button class="c-btn" data-a="close" title="Alle schließen"><ha-icon icon="mdi:arrow-down"></ha-icon></button>
           </div></ha-card>`;
       } else {
-        const bars = this._ids.map((id) => `<div class="bar" data-id="${id}"><i></i></div>`).join("");
         root.innerHTML = `<style>${HERO_CSS}</style>
-          <ha-card class="hero day">
-            <div class="blob b1"></div><div class="blob b2"></div>
-            <div class="content">
-              <div class="row">
-                <div class="txt">
-                  <div class="greet"></div>
-                  <div class="title"></div>
-                  <div class="stats"></div>
-                  <div class="sun"><ha-icon icon="mdi:weather-sunset"></ha-icon><span></span></div>
-                </div>
-                <div class="ring"><svg viewBox="0 0 92 92"><circle class="track" cx="46" cy="46" r="38"/><circle class="val" cx="46" cy="46" r="38"/></svg>
-                  <div class="ring-txt"><b></b><span>Ø offen</span></div></div>
-              </div>
-              <div class="bars">${bars}</div>
-              <div class="actions">
-                <button class="act" data-a="open"><ha-icon icon="mdi:window-shutter-open"></ha-icon>Alle auf</button>
-                <button class="act" data-a="shade"><ha-icon icon="mdi:sun-angle-outline"></ha-icon>Beschatten</button>
-                <button class="act" data-a="close"><ha-icon icon="mdi:window-shutter"></ha-icon>Alle zu</button>
-                <button class="act" data-a="stop"><ha-icon icon="mdi:stop-circle-outline"></ha-icon>Stopp</button>
-              </div>
-              <div class="scenes"${this._scenes.length ? "" : " hidden"}>${this._scenes
-                .map((sc, i) => `<button class="scene" data-scene="${i}"><ha-icon icon="${sc.icon || "mdi:palette-outline"}"></ha-icon><span></span></button>`).join("")}</div>
+          <ha-card class="hero">
+            <div class="kopf">
+              <span class="ico"><ha-icon icon="${cfg.icon || "mdi:window-shutter"}"></ha-icon></span>
+              <span class="name"></span>
+              <div class="info"></div>
             </div>
+            <div class="reihe">
+              <button class="act" data-a="open"><ha-icon icon="mdi:arrow-up"></ha-icon>Alle auf</button>
+              <button class="act" data-a="shade"><ha-icon icon="mdi:sun-angle-outline"></ha-icon>Beschatten</button>
+              <button class="act" data-a="close"><ha-icon icon="mdi:arrow-down"></ha-icon>Alle zu</button>
+              <button class="act" data-a="stop"><ha-icon icon="mdi:stop"></ha-icon>Stopp</button>
+            </div>
+            <div class="reihe szenen"${this._scenes.length ? "" : " hidden"}>${this._scenes
+              .map((sc, i) => `<button class="scene" data-scene="${i}"><ha-icon icon="${sc.icon || "mdi:palette-outline"}"></ha-icon><span></span></button>`).join("")}</div>
           </ha-card>`;
         root.querySelectorAll(".scene").forEach((b) => b.addEventListener("click", () => this._runScene(this._scenes[b.dataset.scene])));
-        root.querySelectorAll(".bar").forEach((b) => b.addEventListener("click", () => moreInfo(this, b.dataset.id)));
       }
       root.querySelectorAll("[data-a]").forEach((b) => b.addEventListener("click", () => this._action(b.dataset.a)));
       this._root = root;
@@ -578,44 +519,19 @@
         return;
       }
 
-      const mode = skyMode(hass);
-      root.querySelector("ha-card").className = `hero ${mode}`;
-      const h = new Date().getHours();
-      root.querySelector(".greet").textContent =
-        h < 5 ? "Gute Nacht" : h < 11 ? "Guten Morgen" : h < 18 ? "Guten Tag" : h < 22 ? "Guten Abend" : "Gute Nacht";
-      root.querySelector(".title").textContent = cfg.title || "Rollläden";
-
-      const parts = [`<span><ha-icon icon="mdi:window-shutter-open"></ha-icon>${open} von ${avail.length} offen</span>`];
-      if (moving) parts.push(`<span><ha-icon icon="mdi:swap-vertical"></ha-icon>${moving} in Bewegung</span>`);
-      if (this._power.length) parts.push(`<span><ha-icon icon="mdi:flash"></ha-icon>${fmtNum(power, 0)} W</span>`);
-      if (offline) parts.push(`<span><ha-icon icon="mdi:lan-disconnect"></ha-icon>${offline} offline</span>`);
-      root.querySelector(".stats").innerHTML = parts.join("");
-
+      root.querySelector(".name").textContent = cfg.title || "Rollläden";
+      const info = [`${open} von ${avail.length} offen`];
+      const zeile = [];
+      if (moving) zeile.push(`${moving} in Bewegung`);
+      if (this._power.length) zeile.push(`${fmtNum(power, 0)} W`);
+      if (offline) zeile.push(`${offline} offline`);
+      if (zeile.length) info.push(zeile.join(" · "));
       const sun = hass.states["sun.sun"];
-      const sunEl = root.querySelector(".sun");
-      if (sun?.attributes?.next_setting) {
-        const up = sun.state === "above_horizon";
-        sunEl.hidden = false;
-        sunEl.querySelector("ha-icon").setAttribute("icon", up ? "mdi:weather-sunset-down" : "mdi:weather-sunset-up");
-        sunEl.querySelector("span").textContent = up
+      if (sun?.attributes?.next_setting)
+        info.push(sun.state === "above_horizon"
           ? `Sonnenuntergang ${fmtTime(sun.attributes.next_setting)}`
-          : `Sonnenaufgang ${fmtTime(sun.attributes.next_rising)}`;
-      } else sunEl.hidden = true;
-
-      const C = 2 * Math.PI * 38;
-      const val = root.querySelector(".val");
-      val.style.strokeDasharray = `${C}`;
-      val.style.strokeDashoffset = `${C * (1 - avg / 100)}`;
-      root.querySelector(".ring-txt b").textContent = `${avg}%`;
-
-      root.querySelectorAll(".bar").forEach((b) => {
-        const so = hass.states[b.dataset.id];
-        const p = position(so);
-        b.querySelector("i").style.height = `${100 - p}%`;
-        b.classList.toggle("moving", isMoving(so));
-        b.classList.toggle("off", isUnavail(so));
-        b.title = `${so?.attributes?.friendly_name || b.dataset.id}: ${isUnavail(so) ? "offline" : p + " %"}`;
-      });
+          : `Sonnenaufgang ${fmtTime(sun.attributes.next_rising)}`);
+      root.querySelector(".info").innerHTML = info.map((z) => `<div>${esc(z)}</div>`).join("");
 
       root.querySelectorAll(".scene").forEach((b) => {
         const sc = this._scenes[b.dataset.scene];
@@ -774,7 +690,7 @@
   window.customCards = window.customCards || [];
   window.customCards.push(
     { type: "shelly-cover-card", name: "Shelly Rollladen", description: "Rollladen-Kachel mit Position, Auf/Stopp/Ab und Leistung", preview: true },
-    { type: "shelly-cover-hero-card", name: "Shelly Rollladen Übersicht", description: "Banner oder Bereichs-Kopfzeile mit Gruppensteuerung", preview: true }
+    { type: "shelly-cover-hero-card", name: "Shelly Rollladen Übersicht", description: "Übersicht mit Gruppensteuerung und Szenen", preview: true }
   );
 
   console.info(`%c SHELLY-COVERS %c v${VERSION} `,
