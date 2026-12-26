@@ -29,7 +29,7 @@ Weitere Abhängigkeiten gibt es nicht.
 
 1. `shelly-covers-strategy.js` nach `/config/www/` kopieren
 2. Einstellungen → Dashboards → ⋮ → **Ressourcen** → hinzufügen:
-   `/local/shelly-covers-strategy.js?v=4`, Typ **JavaScript-Modul**
+   `/local/shelly-covers-strategy.js?v=5`, Typ **JavaScript-Modul**
 
 ## Verwendung
 

@@ -15,7 +15,7 @@
  * Keine Abhängigkeiten (kein HACS, kein card-mod nötig).
  */
 (() => {
-  const VERSION = "2.2.0";
+  const VERSION = "2.3.0";
 
   // ---------------------------------------------------------------- helpers
   const F = { OPEN: 1, CLOSE: 2, SET_POSITION: 4, STOP: 8, SET_TILT_POSITION: 128 };
@@ -65,6 +65,7 @@
     Number(v).toLocaleString("de-DE", { maximumFractionDigits: digits });
   const fmtTime = (iso) =>
     new Date(iso).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
+  const istHeute = (d) => new Date(d).toDateString() === new Date().toDateString();
   const num = (hass, id) => {
     const v = parseFloat(hass.states[id]?.state);
     return Number.isFinite(v) ? v : null;
@@ -375,6 +376,12 @@
     .name { flex:1 1 auto; min-width:0; font-size:15px; font-weight:500; color:var(--primary-text-color);
             white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .info { text-align:right; font-size:11px; line-height:14px; white-space:nowrap; color:var(--secondary-text-color); }
+    .unten { display:flex; align-items:center; gap:8px 16px; }
+    .knoepfe { flex:1 1 auto; min-width:0; display:flex; flex-direction:column; gap:12px; }
+    .sonne { flex:none; display:flex; flex-direction:column; gap:4px; font-size:12px; color:var(--secondary-text-color); }
+    .sonne[hidden] { display:none; }
+    .sonne div { display:flex; align-items:center; justify-content:flex-end; gap:4px; line-height:16px; white-space:nowrap; }
+    .sonne ha-icon { --mdc-icon-size:16px; display:flex; }
     .reihe { display:flex; flex-wrap:wrap; gap:6px; }
     .reihe[hidden] { display:none; }
     .act, .scene { all:unset; box-sizing:border-box; height:30px; padding:0 12px 0 9px; border-radius:8px; cursor:pointer;
@@ -449,6 +456,8 @@
               <span class="name"></span>
               <div class="info"></div>
             </div>
+            <div class="unten">
+            <div class="knoepfe">
             <div class="reihe">
               <button class="act" data-a="open"><ha-icon icon="mdi:arrow-up"></ha-icon>Alle auf</button>
               <button class="act" data-a="shade"><ha-icon icon="mdi:sun-angle-outline"></ha-icon>Beschatten</button>
@@ -457,6 +466,9 @@
             </div>
             <div class="reihe szenen"${this._scenes.length ? "" : " hidden"}>${this._scenes
               .map((sc, i) => `<button class="scene" data-scene="${i}"><ha-icon icon="${sc.icon || "mdi:palette-outline"}"></ha-icon><span></span></button>`).join("")}</div>
+            </div>
+            <div class="sonne" hidden></div>
+            </div>
           </ha-card>`;
         root.querySelectorAll(".scene").forEach((b) => b.addEventListener("click", () => this._runScene(this._scenes[b.dataset.scene])));
       }
@@ -528,12 +540,18 @@
       if (offline) zeile.push(`${offline} offline`);
       if (zeile.length) info.push(zeile.join(" · "));
       
-      const sun = hass.states["sun.sun"];
-      if (sun?.attributes?.next_setting)
-      info.push(sun.state === "above_horizon"
-      ? `Sonnenuntergang ${fmtTime(sun.attributes.next_setting)}`
-      : `Sonnenaufgang ${fmtTime(sun.attributes.next_rising)}`);
       root.querySelector(".info").innerHTML = info.map((z) => `<div>${esc(z)}</div>`).join("");
+
+      // Sonnenauf- und -untergang, in zeitlicher Reihenfolge (wie Homematic)
+      const sun = hass.states["sun.sun"];
+      const sonne = [];
+      if (sun?.attributes?.next_rising) sonne.push({ t: sun.attributes.next_rising, icon: "mdi:weather-sunset-up" });
+      if (sun?.attributes?.next_setting) sonne.push({ t: sun.attributes.next_setting, icon: "mdi:weather-sunset-down" });
+      sonne.sort((a, b) => new Date(a.t) - new Date(b.t));
+      const sonneEl = root.querySelector(".sonne");
+      sonneEl.hidden = !sonne.length;
+      sonneEl.innerHTML = sonne.map((x) =>
+        `<div><ha-icon icon="${x.icon}"></ha-icon><span>${istHeute(x.t) ? "" : "morgen "}${fmtTime(x.t)}</span></div>`).join("");
 
       root.querySelectorAll(".scene").forEach((b) => {
         const sc = this._scenes[b.dataset.scene];
