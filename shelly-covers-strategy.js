@@ -527,12 +527,22 @@
       if (this._power.length) zeile.push(`${fmtNum(power, 0)} W`);
       if (offline) zeile.push(`${offline} offline`);
       if (zeile.length) info.push(zeile.join(" · "));
-      const sun = hass.states["sun.sun"];
-      if (sun?.attributes?.next_setting)
-        info.push(sun.state === "above_horizon"
-          ? `Sonnenuntergang ${fmtTime(sun.attributes.next_setting)}`
-          : `Sonnenaufgang ${fmtTime(sun.attributes.next_rising)}`);
-      root.querySelector(".info").innerHTML = info.map((z) => `<div>${esc(z)}</div>`).join("");
+
+      // Sonnenauf- und -untergang, in zeitlicher Reihenfolge
+      const sun = h.states["sun.sun"];
+      const s = [];
+      if (sun?.attributes?.next_rising) s.push({ t: sun.attributes.next_rising, icon: "mdi:weather-sunset-up" });
+      if (sun?.attributes?.next_setting) s.push({ t: sun.attributes.next_setting, icon: "mdi:weather-sunset-down" });
+      s.sort((a, b) => new Date(a.t) - new Date(b.t));
+      $(".sonne").innerHTML = s.map((x) =>
+      `<div><ha-icon icon="${x.icon}"></ha-icon><span>${istHeute(x.t) ? "" : "morgen "}${zeit(x.t)}</span></div>`).join("");
+      
+//      const sun = hass.states["sun.sun"];
+//      if (sun?.attributes?.next_setting)
+//      info.push(sun.state === "above_horizon"
+//      ? `Sonnenuntergang ${fmtTime(sun.attributes.next_setting)}`
+//      : `Sonnenaufgang ${fmtTime(sun.attributes.next_rising)}`);
+//      root.querySelector(".info").innerHTML = info.map((z) => `<div>${esc(z)}</div>`).join("");
 
       root.querySelectorAll(".scene").forEach((b) => {
         const sc = this._scenes[b.dataset.scene];
