@@ -531,10 +531,10 @@
       // Sonnenauf- und -untergang, in zeitlicher Reihenfolge
       const sun = hass.states["sun.sun"];
       const s = [];
-      if (sun?.attributes?.next_rising) info.push({ t: sun.attributes.next_rising, icon: "mdi:weather-sunset-up" });
-      if (sun?.attributes?.next_setting) info.push({ t: sun.attributes.next_setting, icon: "mdi:weather-sunset-down" });
-      info.sort((a, b) => new Date(a.t) - new Date(b.t));
-      root.querySelector(".info").innerHTML = info.map((x) => `<div><ha-icon icon="${x.icon}"></ha-icon><span>${istHeute(x.t) ? "" : "morgen "}${zeit(x.t)}</span></div>`).join("");
+      if (sun?.attributes?.next_rising) s.push({ t: sun.attributes.next_rising, icon: "mdi:weather-sunset-up" });
+      if (sun?.attributes?.next_setting) s.push({ t: sun.attributes.next_setting, icon: "mdi:weather-sunset-down" });
+      s.sort((a, b) => new Date(a.t) - new Date(b.t));
+      root.querySelector(".info").innerHTML = s.map((x) => `<div><ha-icon icon="${x.icon}"></ha-icon><span>${istHeute(x.t) ? "" : "morgen "}${zeit(x.t)}</span></div>`).join("");
       //$(".sonne").innerHTML = s.map((x) =>
       //`<div><ha-icon icon="${x.icon}"></ha-icon><span>${istHeute(x.t) ? "" : "morgen "}${zeit(x.t)}</span></div>`).join("");
       
